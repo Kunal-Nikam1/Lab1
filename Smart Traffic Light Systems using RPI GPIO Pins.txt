@@ -1,1 +1,68 @@
+import RPi.GPIO as GPIO
+import time
+import random
+traffic_lights = {
+    'A': {'red': 2, 'yellow': 3, 'green': 4},
+    'B': {'red': 17, 'yellow': 27, 'green': 22},
+    'C': {'red': 10, 'yellow': 9, 'green': 11},
+}
+MIN_GREEN_TIME = 5
+MAX_GREEN_TIME = 10
+YELLOW_TIME = 3
+vehicle_counts = {
+    'A': 0,
+    'B': 0,
+    'C': 0
+}
+def setup():
+    GPIO.setmode(GPIO.BCM)
+    for direction in traffic_lights:
+        for color in traffic_lights[direction]:
+            GPIO.setup(traffic_lights[direction][color], GPIO.OUT)
+            GPIO.output(traffic_lights[direction][color], GPIO.LOW)
+def all_red():
+    for direction in traffic_lights:
+        GPIO.output(traffic_lights[direction]['red'], GPIO.HIGH)
+        GPIO.output(traffic_lights[direction]['yellow'], GPIO.LOW)
+        GPIO.output(traffic_lights[direction]['green'], GPIO.LOW)
+def activate_green(direction, green_time):
+    for dir in traffic_lights:
+        if dir == direction:
+            GPIO.output(traffic_lights[dir]['red'], GPIO.LOW)
+            GPIO.output(traffic_lights[dir]['green'], GPIO.HIGH)
+        else:
+            GPIO.output(traffic_lights[dir]['red'], GPIO.HIGH)
+            GPIO.output(traffic_lights[dir]['green'], GPIO.LOW)
+            GPIO.output(traffic_lights[dir]['yellow'], GPIO.LOW)
+    time.sleep(green_time)
+
+def activate_yellow(direction):
+    GPIO.output(traffic_lights[direction]['green'], GPIO.LOW)
+    GPIO.output(traffic_lights[direction]['yellow'], GPIO.HIGH)
+    time.sleep(YELLOW_TIME)
+    GPIO.output(traffic_lights[direction]['yellow'], GPIO.LOW)
+    GPIO.output(traffic_lights[direction]['red'], GPIO.HIGH)
+def update_vehicle_counts():
+    for direction in vehicle_counts:
+        vehicle_counts[direction] = random.randint(0, 10)
+def loop():
+    while True:
+        update_vehicle_counts()
+        sorted_directions = sorted(vehicle_counts, key=lambda d: vehicle_counts[d], reverse=True)
+        for direction in sorted_directions:
+            vehicle_count = vehicle_counts[direction]
+            green_time = MIN_GREEN_TIME + int((vehicle_count / 10) * (MAX_GREEN_TIME - MIN_GREEN_TIME))
+            activate_green(direction, green_time)
+            print(direction, vehicle_counts[direction])
+            activate_yellow(direction)
+def destroy():
+    all_red()
+    GPIO.cleanup()
+if __name__ == '__main__':
+    try:
+        setup()
+        loop()
+    except KeyboardInterrupt:
+        destroy()
+
 
